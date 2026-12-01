@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ahwa.exe — AI Coffee Counter & n8n Automation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            mocha: {
+              950: '#0C0908',
+              900: '#130E0C',
+              850: '#1A1310',
+              800: '#221915',
+              700: '#2D211C',
+              600: '#3D2D26'
+            },
+            copper: {
+              300: '#F2B59A',
+              400: '#E28D6B',
+              500: '#CF6E49',
+              600: '#A95232'
+            },
+            sage: {
+              300: '#86EFAC',
+              400: '#4ADE80',
+              500: '#22C55E'
+            },
+            cream: '#F6EFE8',
+            sand: '#BEB0A4',
+            ash: '#85776C'
+          },
+          fontFamily: {
+            display: ['Space Grotesk', 'Cairo', 'sans-serif'],
+            sans: ['Plus Jakarta Sans', 'Cairo', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #0C0908;
+      color: #F6EFE8;
+      font-family: 'Plus Jakarta Sans', 'Cairo', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Soft Velvet Cocoa + Copper Ambient Glow (Distinct from yellow-brown templates) */
+    .bg-stage {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 55% 45% at 78% 42%, rgba(207, 110, 73, 0.14), transparent 65%),
+        radial-gradient(ellipse 45% 40% at 15% 12%, rgba(242, 181, 154, 0.07), transparent 60%),
+        radial-gradient(ellipse 50% 45% at 50% 100%, rgba(74, 222, 128, 0.04), transparent 65%),
+        linear-gradient(180deg, #0C0908 0%, #120D0B 50%, #0C0908 100%);
+    }
+    .bg-dots {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(242, 181, 154, 0.08) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: radial-gradient(ellipse 80% 75% at 50% 35%, black 30%, transparent 100%);
+    }
+
+    /* Surface Cards */
+    .surface-card {
+      background: linear-gradient(180deg, rgba(26, 19, 16, 0.92) 0%, rgba(19, 14, 12, 0.96) 100%);
+      border: 1px solid rgba(242, 181, 154, 0.12);
+      box-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(246, 239, 232, 0.05);
+      backdrop-filter: blur(16px);
+    }
+    .inner-card {
+      background: rgba(15, 11, 9, 0.78);
+      border: 1px solid rgba(242, 181, 154, 0.1);
+    }
+
+    /* Copper Accent Gradient */
+    .text-copper-gradient {
+      background: linear-gradient(135deg, #F6EFE8 0%, #F2B59A 45%, #CF6E49 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #3D2D26; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #CF6E49; }
+
+    /* Animations */
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-enter {
+      animation: fadeSlide 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .item-pop {
+      animation: fadeSlide 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .float-1 { animation: floatSlow 4.2s ease-in-out infinite; }
+    .float-2 { animation: floatSlow 4.8s ease-in-out 0.9s infinite; }
+    .float-3 { animation: floatSlow 5.2s ease-in-out 1.6s infinite; }
+
+    @keyframes steamCurl {
+      0% { transform: translateY(6px) scaleY(0.85); opacity: 0; }
+      45% { opacity: 0.75; }
+      100% { transform: translateY(-10px) scaleY(1.1); opacity: 0; }
+    }
+    .steam-l { animation: steamCurl 2.8s ease-in-out infinite; }
+    .steam-m { animation: steamCurl 2.8s ease-in-out 0.9s infinite; }
+    .steam-r { animation: steamCurl 2.8s ease-in-out 1.8s infinite; }
+
+    /* Active Log Step Pulse */
+    @keyframes stepGlow {
+      0%, 100% { border-color: rgba(226, 141, 107, 0.75); box-shadow: 0 0 18px rgba(207, 110, 73, 0.28); }
+      50% { border-color: rgba(242, 181, 154, 1); box-shadow: 0 0 26px rgba(226, 141, 107, 0.45); }
+    }
+    .step-running {
+      animation: stepGlow 0.9s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-copper-400 selection:text-mocha-950">
+  <div class="bg-stage"></div>
+  <div class="bg-dots"></div>
+
+  <!-- TOP NAVIGATION BAR (Clean 3-Zone Floating Pill Layout) -->
+  <header class="sticky top-0 z-40 bg-mocha-950/80 backdrop-blur-xl border-b border-copper-300/10">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <button onclick="switchPage('home')" class="flex items-center gap-3 text-left group cursor-pointer">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-copper-400 via-copper-500 to-copper-600 flex items-center justify-center shadow-lg shadow-copper-500/25 group-hover:scale-105 transition">
+          <svg width="22" height="22" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M9 7.5C9 6.3 10 5.8 10 4.6" stroke="#FFF6F0" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M13.5 7C13.5 5.8 14.5 5.3 14.5 4" stroke="#FFF6F0" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M18 7.5C18 6.3 19 5.8 19 4.6" stroke="#FFF6F0" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M6 10.5H20V16C20 19.3137 17.3137 22 14 22H12C8.68629 22 6 19.3137 6 16V10.5Z" fill="#130E0C" stroke="#FFF6F0" stroke-width="1.7"/>
+            <path d="M20 12.2H21.8C23.1255 12.2 24.2 13.2745 24.2 14.6C24.2 15.9255 23.1255 17 21.8 17H20" stroke="#FFF6F0" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M10.2 14.3L12.5 16L10.2 17.7" stroke="#F2B59A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="14" y1="17.7" x2="16.8" y2="17.7" stroke="#FFF6F0" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="font-display font-bold text-xl tracking-tight text-cream">Ahwa<span class="text-copper-400">.exe</span></span>
+          <span class="text-sm font-semibold text-copper-300/90 hidden sm:inline">فنجان</span>
+        </div>
+      </button>
+
+      <!-- Floating Segmented Pill Nav -->
+      <nav class="flex items-center gap-1 bg-mocha-850/95 p-1 rounded-full border border-copper-300/12 shadow-inner">
+        <button id="nav-home" onclick="switchPage('home')" class="px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-semibold transition cursor-pointer">Home</button>
+        <button id="nav-menu" onclick="switchPage('menu')" class="px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-semibold transition cursor-pointer">Menu</button>
+        <button id="nav-counter" onclick="switchPage('counter')" class="px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-semibold transition cursor-pointer">Live Counter</button>
+        <button id="nav-how" onclick="switchPage('how')" class="px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-semibold transition cursor-pointer hidden sm:inline-block">How it works</button>
+      </nav>
+
+      <!-- Live Connection Status Pill -->
+      <div class="flex items-center gap-2">
+        <button onclick="openBridgeModal()" class="px-3.5 py-1.5 rounded-full bg-mocha-850 hover:bg-mocha-800 border border-copper-300/15 text-xs font-medium text-cream flex items-center gap-2 transition cursor-pointer" title="Configure Live n8n Webhook Bridge">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-sage-400 animate-pulse"></span>
+          <span id="statusPillText" class="hidden md:inline">Live · n8n synced</span>
+          <span class="md:hidden">Live</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN VIEW CONTAINER -->
+  <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1">
+
+    <!-- ====================================================== -->
+    <!-- VIEW 1: HOME (Editorial Hero + Floating Interactive Cup) -->
+    <!-- ====================================================== -->
+    <section id="page-home" class="view-enter">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-6 items-center min-h-[calc(100vh-170px)] py-4">
+
+        <!-- Left Hero Copy -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-copper-500/12 border border-copper-400/25 text-[11px] font-mono font-semibold tracking-widest uppercase text-copper-300">
+            <span>ORDER BY DM</span>
+            <span class="text-copper-500">·</span>
+            <span>MESSENGER + INSTAGRAM</span>
+          </div>
+
+          <div class="space-y-3">
+            <h1 class="font-display font-bold text-4xl sm:text-5xl lg:text-[62px] leading-[1.06] tracking-tight text-cream">
+              Your coffee order,<br />
+              <span class="text-copper-gradient">one message</span><br />
+              away.
+            </h1>
+
+            <p class="text-base sm:text-lg font-semibold text-copper-300/90 pt-1">
+              اطلب قهوتك من الرسايل — والسيستم بيحسب ويأكد في ثواني ☕
+            </p>
+          </div>
+
+          <p class="text-sm sm:text-base text-sand leading-relaxed max-w-xl">
+            Type naturally in <strong class="text-cream font-semibold">Arabic, English, or Franco</strong>. <strong class="text-cream font-semibold">Gemini 3.5 Flash-Lite</strong> understands your order, <strong class="text-cream font-semibold">Google Sheets</strong> locks every price with zero AI math errors, and the <strong class="text-cream font-semibold">Kitchen Desk</strong> updates you live on DM.
+          </p>
+
+          <!-- Primary & Secondary CTAs -->
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button onclick="switchPage('counter')" class="px-6 py-3.5 rounded-full bg-gradient-to-r from-copper-400 to-copper-500 hover:brightness-110 text-mocha-950 font-display font-bold text-sm shadow-xl shadow-copper-500/25 transition cursor-pointer flex items-center gap-2">
+              <span>Try the live counter</span>
+              <span>→</span>
+            </button>
+            <button onclick="switchPage('menu')" class="px-6 py-3.5 rounded-full bg-mocha-850 hover:bg-mocha-800 border border-copper-300/20 text-cream font-semibold text-sm transition cursor-pointer">
+              See the menu
+            </button>
+            <button onclick="switchPage('how')" class="px-5 py-3.5 rounded-full text-sand hover:text-copper-300 font-medium text-sm transition cursor-pointer sm:hidden">
+              How it works
+            </button>
+          </div>
+
+          <!-- Clean 4-Metric Bar (Exact numbers from uploaded JSONs) -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-6 pt-6 max-w-lg border-t border-copper-300/12">
+            <div>
+              <div class="font-display font-bold text-3xl text-cream" id="homeMenuCount">14</div>
+              <div class="text-xs text-ash mt-0.5">menu items</div>
+            </div>
+            <div>
+              <div class="font-display font-bold text-3xl text-cream">3</div>
+              <div class="text-xs text-ash mt-0.5">languages</div>
+            </div>
+            <div>
+              <div class="font-display font-bold text-3xl text-copper-300">25</div>
+              <div class="text-xs text-ash mt-0.5">EGP delivery</div>
+            </div>
+            <div>
+              <div class="font-display font-bold text-3xl text-cream">36</div>
+              <div class="text-xs text-ash mt-0.5">n8n nodes</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Visual Stage: Specialty Cup + Clickable Floating DM Pills -->
+        <div class="lg:col-span-5 relative flex items-center justify-center min-h-[380px] sm:min-h-[450px]">
+          <!-- Ambient Warm Glow Ring -->
+          <div class="absolute w-72 h-72 sm:w-80 sm:h-80 rounded-full bg-copper-500/15 blur-3xl"></div>
+          <div class="absolute w-64 h-64 sm:w-72 sm:h-72 rounded-full border border-copper-300/10"></div>
+
+          <!-- Clickable Floating Pill 1 (Arabic Order) -->
+          <button onclick="launchDemoFromHome('عايز ٢ سبانش لاتيه وكرواسون، توصيل')" class="float-1 absolute top-4 left-2 sm:left-0 z-20 px-4 py-2.5 rounded-2xl bg-mocha-850/95 hover:bg-mocha-800 border border-copper-300/25 shadow-xl text-xs font-semibold text-cream transition cursor-pointer" dir="rtl">
+            عايز ٢ سبانش لاتيه وكرواسون، توصيل ☕
+          </button>
+
+          <!-- Clickable Floating Pill 2 (Confirmed Badge) -->
+          <button onclick="launchFullFlowFromHome()" class="float-2 absolute right-0 sm:-right-2 top-1/2 -translate-y-4 z-20 px-4 py-3 rounded-2xl bg-gradient-to-br from-copper-400 to-copper-500 text-mocha-950 shadow-2xl shadow-copper-500/30 text-left hover:scale-105 transition cursor-pointer">
+            <div class="flex items-center gap-1.5 font-mono text-[11px] font-bold">
+              <span>✅</span>
+              <span>Order F-261201-K7Q2</span>
+            </div>
+            <div class="text-xs font-bold mt-0.5">confirmed · click to demo!</div>
+          </button>
+
+          <!-- Clickable Floating Pill 3 (Franco Order) -->
+          <button onclick="launchDemoFromHome('3ayez croissant w 2 turkish ahwa pickup')" class="float-3 absolute bottom-5 left-4 sm:left-2 z-20 px-4 py-2.5 rounded-2xl bg-mocha-850/95 hover:bg-mocha-800 border border-copper-300/20 shadow-xl text-xs text-sand hover:text-cream transition cursor-pointer text-left">
+            <span class="font-medium text-cream block">3ayez croissant w 2 turkish ahwa</span>
+            <span class="text-[10px] font-mono text-copper-300">Franco-Arabic · Tap to test →</span>
+          </button>
+
+          <!-- Custom Modern Ceramic Coffee Cup Illustration -->
+          <svg class="w-64 h-64 sm:w-80 sm:h-80 relative z-10 drop-shadow-[0_28px_40px_rgba(0,0,0,0.65)]" viewBox="0 0 300 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Animated Steam -->
+            <path class="steam-l" d="M122 108C117 92 128 84 123 68" stroke="#F2B59A" stroke-width="3.2" stroke-linecap="round" opacity="0.65"/>
+            <path class="steam-m" d="M148 102C143 84 155 75 150 56" stroke="#E28D6B" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+            <path class="steam-r" d="M174 108C169 92 180 84 175 68" stroke="#F2B59A" stroke-width="3.2" stroke-linecap="round" opacity="0.65"/>
+            <!-- Saucer Shadow & Saucer -->
+            <ellipse cx="148" cy="242" rx="92" ry="18" fill="#070504" opacity="0.6"/>
+            <ellipse cx="148" cy="234" rx="88" ry="16" fill="url(#saucerGrad)"/>
+            <ellipse cx="148" cy="232" rx="56" ry="9" fill="#D5C6B8"/>
+            <!-- Handle -->
+            <path d="M214 146C240 146 250 162 246 182C242 200 224 208 202 204" stroke="url(#cupBodyGrad)" stroke-width="14" stroke-linecap="round"/>
+            <!-- Cup Body -->
+            <path d="M74 134H222L208 206C203 224 185 234 148 234C111 234 93 224 88 206L74 134Z" fill="url(#cupBodyGrad)"/>
+            <!-- Rim -->
+            <ellipse cx="148" cy="134" rx="74" ry="16" fill="#F6EFE8"/>
+            <!-- Espresso Surface & Latte Art Heart/Swirl -->
+            <ellipse cx="148" cy="135" rx="64" ry="12" fill="#2B160E"/>
+            <ellipse cx="148" cy="136" rx="54" ry="9" fill="url(#cremaGrad)"/>
+            <path d="M134 136C140 131 156 131 162 136C155 141 141 141 134 136Z" fill="#F6EFE8" opacity="0.78"/>
+            <defs>
+              <linearGradient id="cupBodyGrad" x1="74" y1="134" x2="222" y2="234" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#F7EFE7"/>
+                <stop offset="0.65" stop-color="#E5D6C7"/>
+                <stop offset="1" stop-color="#C8B4A2"/>
+              </linearGradient>
+              <linearGradient id="saucerGrad" x1="60" y1="220" x2="236" y2="248" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#EFE4D8"/>
+                <stop offset="1" stop-color="#BFA996"/>
+              </linearGradient>
+              <linearGradient id="cremaGrad" x1="94" y1="136" x2="202" y2="136" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#6B3720"/>
+                <stop offset="0.5" stop-color="#A95232"/>
+                <stop offset="1" stop-color="#512615"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- VIEW 2: MENU (Live Google Sheet Cards + Stock Toggles) -->
+    <!-- ====================================================== -->
+    <section id="page-menu" class="hidden view-enter space-y-6">
+      <div class="space-y-2 max-w-2xl">
+        <div class="text-[11px] font-mono font-semibold uppercase tracking-widest text-copper-400">
+          STRAIGHT FROM THE SHEET · READ MENU NODE
+        </div>
+        <h2 class="font-display font-bold text-3xl sm:text-4xl text-cream tracking-tight">The menu</h2>
+        <p class="text-sm text-sand leading-relaxed">
+          Every item and EGP price below is read live by <code class="font-mono text-copper-300 text-xs">Read Menu</code> in WF-01. Click any card's stock pill to flip it between <strong class="text-sage-300">available</strong> and <strong class="text-rose-300">sold out</strong>, or click <strong class="text-cream">+ Order</strong> to send it straight to the Live Counter.
+        </p>
+      </div>
+
+      <!-- Category Filter Row -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2" id="menuFilterBar">
+          <button onclick="setMenuFilter('All')" id="filter-All" class="px-4 py-2 rounded-full text-xs font-semibold transition cursor-pointer">✨ All</button>
+          <button onclick="setMenuFilter('Hot drinks')" id="filter-Hot drinks" class="px-4 py-2 rounded-full text-xs font-semibold transition cursor-pointer">☕ Hot drinks</button>
+          <button onclick="setMenuFilter('Cold drinks')" id="filter-Cold drinks" class="px-4 py-2 rounded-full text-xs font-semibold transition cursor-pointer">🧊 Cold drinks</button>
+          <button onclick="setMenuFilter('Bakery')" id="filter-Bakery" class="px-4 py-2 rounded-full text-xs font-semibold transition cursor-pointer">🥐 Bakery</button>
+          <button onclick="setMenuFilter('Sweets')" id="filter-Sweets" class="px-4 py-2 rounded-full text-xs font-semibold transition cursor-pointer">🍰 Sweets</button>
+        </div>
+
+        <span class="px-3 py-1 rounded-full bg-sage-500/10 border border-sage-400/25 text-[11px] font-mono text-sage-300">
+          live from Google Sheets
+        </span>
+      </div>
+
+      <!-- 4-Column Menu Grid -->
+      <div id="menuGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- VIEW 3: LIVE COUNTER (3-Column Chat | Log | Kitchen)   -->
+    <!-- ====================================================== -->
+    <section id="page-counter" class="hidden view-enter">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+        <!-- COLUMN 1 (4 COLS): CUSTOMER DM CHAT -->
+        <div class="lg:col-span-4 surface-card rounded-3xl flex flex-col overflow-hidden h-[720px]">
+          <!-- Header -->
+          <div class="px-4 py-3.5 border-b border-copper-300/10 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-copper-400 to-copper-600 flex items-center justify-center text-lg shadow-md">☕</div>
+              <div>
+                <div class="font-display font-bold text-sm text-cream">Ahwa.exe Counter</div>
+                <div class="text-[11px] text-ash" id="chatChannelSubtitle">Messenger · Instagram · Web demo</div>
+              </div>
+            </div>
+            <button onclick="resetChatSession()" class="px-3 py-1.5 rounded-full bg-mocha-800 hover:bg-mocha-700 border border-copper-300/15 text-[11px] font-medium text-sand hover:text-cream transition cursor-pointer">
+              New chat
+            </button>
+          </div>
+
+          <!-- Channel Selector Sub-strip -->
+          <div class="px-4 py-2 bg-mocha-950/60 border-b border-copper-300/10 flex items-center justify-between gap-2 text-[11px] font-mono">
+            <div class="flex items-center gap-1">
+              <button id="ch-Messenger" onclick="setChannel('Messenger')" class="px-2.5 py-1 rounded-full transition cursor-pointer">Messenger</button>
+              <button id="ch-Instagram" onclick="setChannel('Instagram')" class="px-2.5 py-1 rounded-full transition cursor-pointer">Instagram</button>
+              <button id="ch-Sandbox" onclick="setChannel('Sandbox')" class="px-2.5 py-1 rounded-full transition cursor-pointer" title="Uses sender_id = TEST-1 (skips Meta Graph API send)">TEST-1</button>
+            </div>
+            <span class="text-ash truncate" id="activeSenderBadge">PSID-8841</span>
+          </div>
+
+          <!-- Messages Feed -->
+          <div id="chatMessages" class="flex-1 p-4 overflow-y-auto space-y-3"></div>
+
+          <!-- Quick Prompts Strip -->
+          <div class="px-3.5 pt-2.5 pb-1.5 border-t border-copper-300/10 bg-mocha-950/45">
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="sendQuickMessage('hi')" class="px-2.5 py-1 rounded-full bg-mocha-800 hover:bg-mocha-700 border border-copper-300/15 text-[11px] text-sand hover:text-cream transition cursor-pointer">hi</button>
+              <button onclick="sendQuickMessage('عايز ٢ سبانش لاتيه وكرواسون جبنة، توصيل')" class="px-2.5 py-1 rounded-full bg-mocha-800 hover:bg-mocha-700 border border-copper-300/15 text-[11px] text-cream transition cursor-pointer" dir="rtl">عايز ٢ سبانش لاتيه وكرواسون جبنة، توصيل</button>
+              <button onclick="sendQuickMessage('2 iced caramel latte and a zaatar manousheh, pickup')" class="px-2.5 py-1 rounded-full bg-mocha-800 hover:bg-mocha-700 border border-copper-300/15 text-[11px] text-sand hover:text-cream transition cursor-pointer">2 iced caramel latte &amp; zaatar manousheh, pickup</button>
+              <button onclick="sendQuickMessage('شارع ٩ المعادي عمارة ١٢')" class="px-2.5 py-1 rounded-full bg-mocha-800 hover:bg-mocha-700 border border-copper-300/15 text-[11px] text-sand hover:text-cream transition cursor-pointer" dir="rtl">شارع ٩ المعادي عمارة ١٢</button>
+              <button onclick="sendQuickMessage('confirm')" class="px-2.5 py-1 rounded-full bg-sage-500/15 hover:bg-sage-500/25 border border-sage-400/30 text-[11px] font-semibold text-sage-300 transition cursor-pointer">confirm</button>
+              <button onclick="sendQuickMessage('تأكيد')" class="px-2.5 py-1 rounded-full bg-sage-500/15 hover:bg-sage-500/25 border border-sage-400/30 text-[11px] font-semibold text-sage-300 transition cursor-pointer">تأكيد</button>
+              <button onclick="sendQuickMessage('cancel')" class="px-2.5 py-1 rounded-full bg-mocha-800 hover:bg-rose-500/15 border border-rose-400/20 text-[11px] text-rose-300 transition cursor-pointer">cancel</button>
+              <button onclick="sendQuickMessage('I want to talk to a human manager')" class="px-2.5 py-1 rounded-full bg-mocha-800 hover:bg-purple-500/15 border border-purple-400/25 text-[11px] text-purple-300 transition cursor-pointer">human</button>
+            </div>
+          </div>
+
+          <!-- Input Composer -->
+          <form onsubmit="handleChatSubmit(event)" class="p-3 bg-mocha-950/75 border-t border-copper-300/10 flex items-center gap-2">
+            <input id="chatInput" type="text" autocomplete="off" placeholder="Type your order..." class="flex-1 bg-mocha-850 border border-copper-300/15 focus:border-copper-400 rounded-full px-4 py-2.5 text-xs text-cream placeholder-ash focus:outline-none transition" />
+            <button type="submit" class="px-5 py-2.5 rounded-full bg-gradient-to-r from-copper-400 to-copper-500 hover:brightness-110 text-mocha-950 font-display font-bold text-xs shadow-lg shadow-copper-500/20 transition cursor-pointer">
+              Send
+            </button>
+          </form>
+        </div>
+
+        <!-- COLUMN 2 (4 COLS): EXECUTION LOG (Live n8n Node Feed) -->
+        <div class="lg:col-span-4 surface-card rounded-3xl flex flex-col overflow-hidden h-[720px]">
+          <!-- Header -->
+          <div class="px-4 py-3.5 border-b border-copper-300/10 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500/80 to-teal-600/80 flex items-center justify-center text-white shadow-md">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+              </div>
+              <div>
+                <div class="font-display font-bold text-sm text-cream">Execution log</div>
+                <div class="text-[11px] text-ash" id="execSubtitle">What n8n did for your message</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <span id="execTimerBadge" class="px-2.5 py-1 rounded-full bg-mocha-950 border border-copper-300/15 font-mono text-[11px] text-sage-300 font-semibold">0.00s</span>
+              <button onclick="clearExecutionCards()" class="px-2 py-1 rounded-full text-[10px] font-mono text-ash hover:text-cream transition cursor-pointer">Clear</button>
+            </div>
+          </div>
+
+          <!-- Active Workflow & Real-Time Banner -->
+          <div class="px-4 py-2 bg-mocha-950/60 border-b border-copper-300/10 flex items-center justify-between gap-2 text-[11px] font-mono">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="execPulseDot" class="w-2 h-2 rounded-full bg-copper-400 shrink-0"></span>
+              <span id="execLiveBanner" class="text-sand truncate">Waiting for message or Kitchen trigger...</span>
+            </div>
+            <span id="execWfTag" class="px-2 py-0.5 rounded bg-copper-500/15 text-copper-300 text-[10px] shrink-0">WF-01</span>
+          </div>
+
+          <!-- Vertical Node Execution Cards -->
+          <div id="executionLogFeed" class="flex-1 p-3.5 overflow-y-auto space-y-2.5"></div>
+
+          <!-- Bottom Hint -->
+          <div class="px-4 py-2.5 bg-mocha-950/65 border-t border-copper-300/10 flex items-center justify-between text-[11px] text-ash font-mono">
+            <span>Click any step card to inspect JSON</span>
+            <button onclick="toggleSpeed()" id="speedToggleBtn" class="text-copper-300 hover:text-cream cursor-pointer">Speed: 1x</button>
+          </div>
+        </div>
+
+        <!-- COLUMN 3 (4 COLS): KITCHEN DESK (Cart, Order Tickets, WF-02 Status & Specials) -->
+        <div class="lg:col-span-4 surface-card rounded-3xl flex flex-col overflow-hidden h-[720px]">
+          <!-- Header -->
+          <div class="px-4 py-3.5 border-b border-copper-300/10 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-500/85 to-copper-500 flex items-center justify-center text-lg shadow-md">👨‍🍳</div>
+              <div>
+                <div class="font-display font-bold text-sm text-cream">Kitchen desk</div>
+                <div class="text-[11px] text-ash">Cart, order status &amp; WF-02 ops</div>
+              </div>
+            </div>
+            <!-- Mini Deck Switcher -->
+            <div class="flex bg-mocha-950 p-0.5 rounded-full border border-copper-300/15 text-[10px] font-mono">
+              <button id="deskTab-orders" onclick="setDeskTab('orders')" class="px-2.5 py-1 rounded-full transition cursor-pointer">Orders</button>
+              <button id="deskTab-tg" onclick="setDeskTab('tg')" class="px-2.5 py-1 rounded-full transition cursor-pointer">TG <span id="tgCountMini" class="text-copper-300">2</span></button>
+              <button id="deskTab-cron" onclick="setDeskTab('cron')" class="px-2.5 py-1 rounded-full transition cursor-pointer">10AM</button>
+            </div>
+          </div>
+
+          <!-- DESK PANEL A: LIVE CART & KITCHEN ORDER TICKETS -->
+          <div id="deskPanel-orders" class="flex-1 p-3.5 overflow-y-auto space-y-3">
+            <!-- Live Open Cart Card (visible when customer has items in cart) -->
+            <div id="liveCartCard" class="hidden inner-card rounded-2xl p-3.5 space-y-2 border-dashed border-copper-400/35">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-copper-300 font-semibold">🛒 Open Cart (Google Sheets)</span>
+                <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-mono">open</span>
+              </div>
+              <div id="liveCartBody" class="text-xs text-cream space-y-1"></div>
+            </div>
+
+            <!-- Optional Barista Note for WF-02A -->
+            <div class="inner-card rounded-2xl p-3 space-y-1.5">
+              <div class="flex items-center justify-between text-[10px] font-mono text-ash uppercase">
+                <span>WF-02A Kitchen Note (optional)</span>
+                <span class="text-copper-300">Sent on status click</span>
+              </div>
+              <input id="kitchenNoteInput" type="text" placeholder="e.g. Rider Ahmed is 5 mins away (010-XXXX)" class="w-full bg-mocha-850 border border-copper-300/15 focus:border-copper-400 rounded-xl px-3 py-1.5 text-xs text-cream placeholder-ash focus:outline-none" />
+            </div>
+
+            <!-- Active Order Tickets List -->
+            <div id="kitchenTicketsList" class="space-y-3"></div>
+          </div>
+
+          <!-- DESK PANEL B: TELEGRAM ALERTS (@dawaa_bot & @SOUS_bot) -->
+          <div id="deskPanel-tg" class="hidden flex-1 p-3.5 overflow-y-auto space-y-2.5">
+            <div class="text-[11px] font-mono text-ash px-1 flex items-center justify-between">
+              <span>@dawaa_bot (Kitchen) · @SOUS_bot (Human)</span>
+            </div>
+            <div id="telegramAlertsList" class="space-y-2.5"></div>
+          </div>
+
+          <!-- DESK PANEL C: DAILY SPECIALS CRON (WF-02B) -->
+          <div id="deskPanel-cron" class="hidden flex-1 p-4 overflow-y-auto flex flex-col justify-between gap-4">
+            <div class="space-y-3">
+              <div class="inner-card rounded-2xl p-4 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-mono font-bold text-copper-300 uppercase">WF-02B · Schedule Trigger</span>
+                  <span class="px-2 py-0.5 rounded-full bg-copper-500/15 text-copper-300 font-mono text-[10px]">10:00 AM Cairo</span>
+                </div>
+                <p class="text-xs text-sand leading-relaxed">
+                  Reads active daily specials from the <code class="font-mono text-cream">Specials</code> sheet, formats the Arabic/English promo caption, and publishes automatically to Facebook Page <code class="font-mono text-copper-300">247963295069792</code>.
+                </p>
+              </div>
+
+              <div class="inner-card rounded-2xl p-4 space-y-2">
+                <div class="text-[10px] font-mono uppercase text-ash">Today's Active Sheet Row</div>
+                <div class="font-display font-bold text-sm text-cream">Caramel Cortado + Butter Croissant — 95 EGP</div>
+                <p class="text-xs text-sand leading-relaxed" dir="rtl">
+                  عرض اليوم في فنجان ☕✨<br/>كورتادو كراميل + كرواسون زبدة فريش بـ 95 ج.م بس طول اليوم!
+                </p>
+              </div>
+
+              <button onclick="runDailySpecialsCron()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-copper-400 to-copper-500 hover:brightness-110 text-mocha-950 font-display font-bold text-xs shadow-lg transition cursor-pointer">
+                ⏰ Run 10:00 AM Cron &amp; Post to Facebook
+              </button>
+            </div>
+
+            <div class="space-y-2">
+              <div class="text-[10px] font-mono uppercase text-ash px-1">Published Facebook Page Feed</div>
+              <div id="fbFeedMiniList" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- VIEW 4: HOW IT WORKS (Dual-Workflow Visual Blueprint)  -->
+    <!-- ====================================================== -->
+    <section id="page-how" class="hidden view-enter space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="space-y-2 max-w-2xl">
+          <div class="text-[11px] font-mono font-semibold uppercase tracking-widest text-copper-400">
+            ARCHITECTURE · 2 WORKFLOWS · 36 NODES
+          </div>
+          <h2 class="font-display font-bold text-3xl sm:text-4xl text-cream tracking-tight">How Ahwa.exe works</h2>
+          <p class="text-sm text-sand leading-relaxed">
+            Built directly from two production n8n workflows: omnichannel AI ordering with strict JavaScript pricing guardrails (<strong class="text-cream">WF-01</strong>) and closed-loop kitchen status + daily social automation (<strong class="text-cream">WF-02</strong>).
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="openBridgeModal()" class="px-4 py-2.5 rounded-full bg-mocha-850 hover:bg-mocha-800 border border-copper-300/20 text-xs font-semibold text-cream transition cursor-pointer">
+            ⚙ Connect Live n8n
+          </button>
+          <button onclick="openReadmeModal()" class="px-4 py-2.5 rounded-full bg-gradient-to-r from-copper-400 to-copper-500 text-mocha-950 font-display font-bold text-xs transition cursor-pointer">
+            📄 Copy GitHub README
+          </button>
+        </div>
+      </div>
+
+      <!-- Workflow 1 Blueprint -->
+      <div class="surface-card rounded-3xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-copper-300/12 pb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full bg-copper-500/15 text-copper-300 font-mono text-[10px] font-bold">WORKFLOW 01 · 24 NODES</span>
+            <h3 class="font-display font-bold text-lg text-cream mt-1.5">Ahwa.exe 1 — DM Orders (Messenger + Instagram)</h3>
+          </div>
+          <button onclick="switchPage('counter')" class="px-4 py-2 rounded-full bg-mocha-800 hover:bg-mocha-700 border border-copper-300/20 text-xs font-semibold text-copper-300 transition cursor-pointer">
+            Test in Live Counter →
+          </button>
+        </div>
+
+        <!-- Core Pipeline Steps -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="inner-card rounded-2xl p-4 space-y-1.5">
+            <div class="text-xs font-mono text-copper-400">01 · INGEST</div>
+            <div class="font-display font-bold text-sm text-cream">Meta Triggers + Read Message</div>
+            <p class="text-xs text-sand leading-relaxed">Captures Messenger Page, Instagram DM, or <code class="font-mono text-cream">TEST-1</code> manual payloads and strips echo frames.</p>
+          </div>
+          <div class="inner-card rounded-2xl p-4 space-y-1.5">
+            <div class="text-xs font-mono text-copper-400">02 · CONTEXT</div>
+            <div class="font-display font-bold text-sm text-cream">Read Menu + Find Cart</div>
+            <p class="text-xs text-sand leading-relaxed">Pulls live item availability &amp; prices from Google Sheets plus the customer's open cart row.</p>
+          </div>
+          <div class="inner-card rounded-2xl p-4 space-y-1.5">
+            <div class="text-xs font-mono text-copper-400">03 · NLU + MATH</div>
+            <div class="font-display font-bold text-sm text-cream">Gemini 3.5 Lite → Decide Reply</div>
+            <p class="text-xs text-sand leading-relaxed">AI extracts structured JSON intent only. JavaScript calculates exact totals, 25 EGP delivery, and Cairo hours (08:00–24:00).</p>
+          </div>
+          <div class="inner-card rounded-2xl p-4 space-y-1.5">
+            <div class="text-xs font-mono text-copper-400">04 · 5-WAY SWITCH</div>
+            <div class="font-display font-bold text-sm text-cream">Route Action → Reply</div>
+            <p class="text-xs text-sand leading-relaxed">Branches into <code class="font-mono text-sage-300">confirm</code>, <code class="font-mono text-copper-300">cart</code>, <code class="font-mono text-rose-300">clear</code>, <code class="font-mono text-purple-300">human</code>, or <code class="font-mono text-cream">reply</code>, then sends Meta Graph v21.0 response.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Workflow 2 Blueprint -->
+      <div class="surface-card rounded-3xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-copper-300/12 pb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full bg-sage-500/15 text-sage-300 font-mono text-[10px] font-bold">WORKFLOW 02 · 12 NODES</span>
+            <h3 class="font-display font-bold text-lg text-cream mt-1.5">Ahwa.exe 2 — Order Status &amp; Daily Specials (PRO)</h3>
+          </div>
+          <button onclick="switchPage('counter'); setDeskTab('cron');" class="px-4 py-2 rounded-full bg-mocha-800 hover:bg-mocha-700 border border-copper-300/20 text-xs font-semibold text-sage-300 transition cursor-pointer">
+            Trigger 10AM Cron →
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="inner-card rounded-2xl p-4 space-y-2">
+            <div class="font-display font-bold text-sm text-cream flex items-center gap-2">
+              <span>👨‍🍳</span>
+              <span>Pipeline 2A · Kitchen Status Form</span>
+            </div>
+            <p class="text-xs text-sand leading-relaxed">
+              <code class="font-mono text-copper-300">Kitchen Status Form</code> → <code class="font-mono text-cream">Find Order</code> → <code class="font-mono text-cream">Prepare Status Update</code> → <code class="font-mono text-cream">Order Exists?</code> → <code class="font-mono text-cream">Update Order Status</code> → <code class="font-mono text-cream">Has Customer ID?</code> → <code class="font-mono text-sage-300">Message Customer</code> (proactive AR/EN status DM via Meta Graph v21.0).
+            </p>
+          </div>
+          <div class="inner-card rounded-2xl p-4 space-y-2">
+            <div class="font-display font-bold text-sm text-cream flex items-center gap-2">
+              <span>⏰</span>
+              <span>Pipeline 2B · Daily Specials Publisher</span>
+            </div>
+            <p class="text-xs text-sand leading-relaxed">
+              <code class="font-mono text-copper-300">Daily Specials Trigger (10:00 AM Cairo)</code> → <code class="font-mono text-cream">Read Specials</code> → <code class="font-mono text-cream">Pick Today's Special</code> → <code class="font-mono text-cream">Has Special?</code> → <code class="font-mono text-sage-300">Post to Facebook Page</code> (publishes automatically to feed).
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- SUBTLE FOOTER -->
+  <footer class="border-t border-copper-300/10 py-4 px-4 sm:px-6 text-xs text-ash">
+    <div class="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div><strong class="text-cream font-display">Ahwa.exe</strong> · Engineered by Mostafa Mahmoud · AI &amp; n8n Automation</div>
+      <div class="flex items-center gap-4 font-mono text-[11px]">
+        <span>n8n · Gemini 3.5 Lite · Meta Graph v21.0</span>
+        <button onclick="openReadmeModal()" class="text-copper-300 hover:underline cursor-pointer">GitHub README</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- LIVE N8N WEBHOOK BRIDGE MODAL -->
+  <div id="bridgeModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl max-w-lg w-full p-6 space-y-4 item-pop">
+      <div class="flex items-center justify-between border-b border-copper-300/12 pb-3">
+        <h3 class="font-display font-bold text-base text-cream">⚙ Live n8n Webhook Bridge</h3>
+        <button onclick="closeBridgeModal()" class="text-sand hover:text-cream text-sm cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-sand leading-relaxed">
+        By default, <strong class="text-cream">Ahwa.exe</strong> runs an exact in-browser engine matching your two n8n JSON files. Optionally paste your live n8n webhook URLs below to forward events directly to your server.
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-mono text-copper-300 mb-1">WF-01 DM Webhook URL</label>
+          <input id="webhookWf1Input" type="url" placeholder="https://your-n8n.ngrok-free.dev/webhook/fenjan-dm" class="w-full bg-mocha-950 border border-copper-300/20 rounded-xl px-3.5 py-2 text-xs font-mono text-cream focus:outline-none focus:border-copper-400" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-mono text-copper-300 mb-1">WF-02 Kitchen Status Form URL</label>
+          <input id="webhookWf2Input" type="url" placeholder="https://your-n8n.ngrok-free.dev/form/order-status" class="w-full bg-mocha-950 border border-copper-300/20 rounded-xl px-3.5 py-2 text-xs font-mono text-cream focus:outline-none focus:border-copper-400" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="resetBridge()" class="px-4 py-2 rounded-full bg-mocha-800 text-xs font-medium text-sand hover:text-cream cursor-pointer">Use Simulator</button>
+        <button onclick="saveBridge()" class="px-5 py-2 rounded-full bg-gradient-to-r from-copper-400 to-copper-500 text-mocha-950 font-display font-bold text-xs cursor-pointer">Save &amp; Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GITHUB README MODAL -->
+  <div id="readmeModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl max-w-2xl w-full p-6 space-y-4 item-pop">
+      <div class="flex items-center justify-between border-b border-copper-300/12 pb-3">
+        <h3 class="font-display font-bold text-base text-cream">📄 GitHub README.md</h3>
+        <button onclick="closeReadmeModal()" class="text-sand hover:text-cream text-sm cursor-pointer">✕</button>
+      </div>
+      <textarea id="readmeTextarea" readonly class="w-full h-64 bg-mocha-950 border border-copper-300/20 rounded-2xl p-4 font-mono text-[11px] text-copper-300/95 focus:outline-none"># ☕ Ahwa.exe — AI Café Ordering & Kitchen Automation Suite
+
+> **Automated omnichannel ordering, deterministic Google Sheets pricing, real-time kitchen alerts, and daily social promos powered by n8n & Google Gemini.**
+
+## Architecture (2 Workflows · 36 Nodes)
+1. **WF-01 (`Ahwa.exe 1. DM Orders` — 24 Nodes):** Ingests Messenger & Instagram DMs via Meta Graph API v21.0, parses Arabic/English/Franco intents with `Gemini 3.5 Flash-Lite`, computes deterministic EGP totals (`25 EGP` delivery) in JavaScript, updates Google Sheets, and alerts baristas via Telegram.
+2. **WF-02 (`Ahwa.exe 2 — Order Status & Daily Specials PRO` — 12 Nodes):** Updates order statuses via Kitchen Desk form and pushes proactive bilingual DM updates back to customers, plus a 10:00 AM (`Africa/Cairo`) daily cron publisher for Facebook Page offers.
+
+## GitHub Pages Live Demo
+Deploy `index.html` directly from your `main` branch via **Settings → Pages**.</textarea>
+      <div class="flex justify-end">
+        <button onclick="copyReadmeText()" id="copyReadmeBtn" class="px-5 py-2 rounded-full bg-gradient-to-r from-copper-400 to-copper-500 text-mocha-950 font-display font-bold text-xs cursor-pointer">Copy Markdown</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =====================================================
+    // 1. STATE & DATA (ALIGNED TO WF-01 & WF-02 JSON LOGIC)
+    // =====================================================
+    const DELIVERY_FEE = 25;
+    const OPEN_HOUR = 8;
+    const CLOSE_HOUR = 24;
+    const MAX_QTY = 20;
+
+    let currentPage = 'home';
+    let currentFilter = 'All';
+    let currentChannel = 'Messenger';
+    let currentDeskTab = 'orders';
+    let speedMultiplier = 1;
+    let isExecuting = false;
+    let liveWebhookWf1 = '';
+    let liveWebhookWf2 = '';
+
+    const channelSenders = {
+      Messenger: 'PSID-8841920',
+      Instagram: 'IGSID-5529104',
+      Sandbox: 'TEST-1'
+    };
+
+    // 14 Full Menu Items (Matches Arabic, English & Franco ordering)
+    const menuItems = [
+      { item_id: 'D01', category: 'Hot drinks', icon: '☕', name_en: 'Turkish Coffee', name_ar: 'قهوة تركي', price_egp: 45, keywords: 'turkish, ahwa, qahwa, تركي, قهوة', available: true },
+      { item_id: 'D02', category: 'Hot drinks', icon: '☕', name_en: 'Espresso', name_ar: 'اسبريسو', price_egp: 55, keywords: 'espresso, اسبريسو', available: true },
+      { item_id: 'D03', category: 'Hot drinks', icon: '☕', name_en: 'Cappuccino', name_ar: 'كابتشينو', price_egp: 75, keywords: 'cappuccino, كابتشينو', available: true },
+      { item_id: 'D04', category: 'Hot drinks', icon: '☕', name_en: 'Spanish Latte', name_ar: 'سبانش لاتيه', price_egp: 95, keywords: 'spanish, latte, سبانش, لاتيه', available: true },
+      { item_id: 'D05', category: 'Hot drinks', icon: '🍵', name_en: 'Mint Tea', name_ar: 'شاي بالنعناع', price_egp: 35, keywords: 'mint, tea, شاي, نعناع', available: true },
+      { item_id: 'D06', category: 'Cold drinks', icon: '🧊', name_en: 'Iced Caramel Latte', name_ar: 'آيس كراميل لاتيه', price_egp: 105, keywords: 'iced caramel, caramel latte, ايس كراميل, كراميل', available: true },
+      { item_id: 'D07', category: 'Cold drinks', icon: '🧊', name_en: 'Karkade (Hibiscus)', name_ar: 'كركديه', price_egp: 40, keywords: 'karkade, hibiscus, كركديه', available: true },
+      { item_id: 'D08', category: 'Cold drinks', icon: '🥭', name_en: 'Fresh Mango Juice', name_ar: 'عصير مانجو', price_egp: 80, keywords: 'mango, مانجو', available: true },
+      { item_id: 'D09', category: 'Cold drinks', icon: '🧊', name_en: 'Iced Americano', name_ar: 'آيس أمريكانو', price_egp: 70, keywords: 'americano, امريكانو', available: true },
+      { item_id: 'B01', category: 'Bakery', icon: '🥐', name_en: 'Cheese Croissant', name_ar: 'كرواسون جبنة', price_egp: 65, keywords: 'cheese croissant, croissant, كرواسون جبنة, كرواسون', available: true },
+      { item_id: 'B02', category: 'Bakery', icon: '🥐', name_en: 'Butter Croissant', name_ar: 'كرواسون زبدة', price_egp: 55, keywords: 'butter croissant, كرواسون زبدة', available: true },
+      { item_id: 'B03', category: 'Bakery', icon: '🫓', name_en: 'Zaatar Manousheh', name_ar: 'مناقيش زعتر', price_egp: 60, keywords: 'zaatar, manousheh, زعتر, مناقيش', available: true },
+      { item_id: 'S01', category: 'Sweets', icon: '🍰', name_en: 'San Sebastian Cheesecake', name_ar: 'تشيز كيك سان سيباستيان', price_egp: 110, keywords: 'cheesecake, san sebastian, تشيز كيك', available: true },
+      { item_id: 'S02', category: 'Sweets', icon: '🍫', name_en: 'Fudge Brownie', name_ar: 'براوني شوكولاتة', price_egp: 70, keywords: 'brownie, براوني', available: false }
+    ];
+
+    const carts = {};
+
+    const orders = [
+      {
+        order_id: 'F-261201-M0X5',
+        platform: 'Messenger',
+        customer_id: 'PSID-8841920',
+        language: 'ar',
+        items: '2 × Spanish Latte, 1 × Cheese Croissant',
+        subtotal_egp: 255,
+        delivery_egp: 25,
+        total_egp: 280,
+        fulfilment: 'delivery',
+        address: 'شارع ٩ المعادي عمارة ١٢',
+        status: 'new',
+        updated_at: '07:15 PM'
+      },
+      {
+        order_id: 'F-261201-B4K9',
+        platform: 'Instagram',
+        customer_id: 'IGSID-5529104',
+        language: 'en',
+        items: '1 × Turkish Coffee, 1 × Zaatar Manousheh',
+        subtotal_egp: 105,
+        delivery_egp: 0,
+        total_egp: 105,
+        fulfilment: 'pickup',
+        address: '',
+        status: 'preparing',
+        updated_at: '07:20 PM'
+      }
+    ];
+
+    const telegramAlerts = [
+      {
+        bot: '@dawaa_bot (Kitchen)',
+        time: '07:15 PM',
+        text: '🆕 New order F-261201-M0X5 (Messenger)\n2x Spanish Latte, 1x Cheese Croissant\nTotal: 280 EGP (delivery)\nAddress: شارع ٩ المعادي عمارة ١٢'
+      },
+      {
+        bot: '@dawaa_bot (Kitchen)',
+        time: '07:20 PM',
+        text: '🆕 New order F-261201-B4K9 (Instagram)\n1x Turkish Coffee, 1x Zaatar Manousheh\nTotal: 105 EGP (pickup)'
+      }
+    ];
+
+    const fbPosts = [
+      {
+        time: 'Today · 10:00 AM (Cairo Cron)',
+        text: 'عرض اليوم في فنجان ☕✨\nكورتادو كراميل + كرواسون زبدة فريش بـ 95 ج.م بس طول اليوم!'
+      }
+    ];
+
+    // =====================================================
+    // 2. PAGE NAVIGATION & INITIALIZATION
+    // =====================================================
+    function init() {
+      switchPage('home');
+      setMenuFilter('All');
+      setChannel('Messenger');
+      setDeskTab('orders');
+      seedInitialChat();
+      seedInitialExecutionLog();
+      renderKitchenDesk();
+      renderTelegramAlerts();
+      renderFbFeed();
+    }
+
+    function switchPage(page) {
+      currentPage = page;
+      ['home', 'menu', 'counter', 'how'].forEach(p => {
+        const el = document.getElementById('page-' + p);
+        if (el) el.classList.toggle('hidden', p !== page);
+
+        const navBtn = document.getElementById('nav-' + p);
+        if (navBtn) {
+          if (p === page) {
+            navBtn.className = 'px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-semibold bg-gradient-to-r from-copper-400 to-copper-500 text-mocha-950 shadow-md shadow-copper-500/20 transition cursor-pointer' + (p === 'how' ? ' hidden sm:inline-block' : '');
+          } else {
+            navBtn.className = 'px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium text-sand hover:text-cream transition cursor-pointer' + (p === 'how' ? ' hidden sm:inline-block' : '');
+          }
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function launchDemoFromHome(promptText) {
+      switchPage('counter');
+      setTimeout(() => sendQuickMessage(promptText), 250);
+    }
+
+    async function launchFullFlowFromHome() {
+      switchPage('counter');
+      if (isExecuting) return;
+      await sleep(250);
+      await processIncomingDM('عايز ٢ سبانش لاتيه وكرواسون جبنة، توصيل');
+      await sleep(550);
+      await processIncomingDM('شارع ٩ المعادي عمارة ١٢');
+      await sleep(550);
+      await processIncomingDM('تأكيد');
+    }
+
+    // =====================================================
+    // 3. MENU RENDERING & LIVE STOCK TOGGLE
+    // =====================================================
+    function setMenuFilter(cat) {
+      currentFilter = cat;
+      ['All', 'Hot drinks', 'Cold drinks', 'Bakery', 'Sweets'].forEach(c => {
+        const btn = document.getElementById('filter-' + c);
+        if (!btn) return;
+        btn.className = c === cat
+          ? 'px-4 py-2 rounded-full text-xs font-bold bg-gradient-to-r from-copper-400 to-copper-500 text-mocha-950 shadow-md transition cursor-pointer'
+          : 'px-4 py-2 rounded-full text-xs font-medium bg-mocha-850 hover:bg-mocha-800 border border-copper-300/15 text-sand hover:text-cream transition cursor-pointer';
+      });
+      renderMenuGrid();
+    }
+
+    function renderMenuGrid() {
+      const grid = document.getElementById('menuGrid');
+      const list = currentFilter === 'All'
+        ? menuItems
+        : menuItems.filter(m => m.category === currentFilter);
+
+      document.getElementById('homeMenuCount').textContent = menuItems.length;
+
+      grid.innerHTML = list.map(m => {
+        const realIdx = menuItems.findIndex(x => x.item_id === m.item_id);
+        return `
+          <div class="surface-card rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-copper-400/45 transition group">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="w-10 h-10 rounded-xl bg-mocha-950/90 border border-copper-300/12 flex items-center justify-center text-xl">${m.icon}</span>
+                <button onclick="orderFromMenu('${m.name_en}')" class="px-2.5 py-1 rounded-full bg-mocha-800 hover:bg-copper-500 hover:text-mocha-950 border border-copper-300/15 text-[11px] font-semibold text-copper-300 transition cursor-pointer">
+                  + Order
+                </button>
+              </div>
+              <div>
+                <h3 class="font-display font-bold text-base text-cream">${m.name_en}</h3>
+                <p class="text-xs text-sand mt-0.5 text-right" dir="rtl">${m.name_ar}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-copper-300/10">
+              <div class="flex items-baseline gap-1">
+                <span class="font-display font-bold text-xl text-copper-300">${m.price_egp}</span>
+                <span class="text-[11px] font-mono text-ash">EGP</span>
+              </div>
+              <button onclick="toggleItemStock(${realIdx})" title="Click to toggle live Google Sheet stock" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold border transition cursor-pointer ${
+                m.available
+                  ? 'bg-sage-500/12 text-sage-300 border-sage-400/30 hover:bg-sage-500/20'
+                  : 'bg-rose-500/12 text-rose-300 border-rose-400/30 hover:bg-rose-500/20'
+              }">
+                ${m.available ? 'available' : 'sold out'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleItemStock(idx) {
+      menuItems[idx].available = !menuItems[idx].available;
+      renderMenuGrid();
+    }
+
+    function orderFromMenu(itemName) {
+      switchPage('counter');
+      setTimeout(() => sendQuickMessage('1 ' + itemName.toLowerCase()), 220);
+    }
+
+    // =====================================================
+    // 4. CHANNEL, DESK & EXECUTION LOG UI CONTROLS
+    // =====================================================
+    function setChannel(ch) {
+      currentChannel = ch;
+      ['Messenger', 'Instagram', 'Sandbox'].forEach(name => {
+        const el = document.getElementById('ch-' + name);
+        if (!el) return;
+        el.className = name === ch
+          ? 'px-2.5 py-1 rounded-full bg-copper-500/20 text-copper-300 border border-copper-400/35 font-semibold transition cursor-pointer'
+          : 'px-2.5 py-1 rounded-full text-ash hover:text-cream transition cursor-pointer';
+      });
+      document.getElementById('activeSenderBadge').textContent = channelSenders[ch];
+      renderLiveCartCard();
+    }
+
+    function setDeskTab(tab) {
+      currentDeskTab = tab;
+      ['orders', 'tg', 'cron'].forEach(t => {
+        document.getElementById('deskPanel-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('deskTab-' + t);
+        btn.className = t === tab
+          ? 'px-2.5 py-1 rounded-full bg-copper-400 text-mocha-950 font-bold transition cursor-pointer'
+          : 'px-2.5 py-1 rounded-full text-sand hover:text-cream transition cursor-pointer';
+      });
+    }
+
+    function toggleSpeed() {
+      speedMultiplier = speedMultiplier === 1 ? 2.5 : 1;
+      document.getElementById('speedToggleBtn').textContent = 'Speed: ' + speedMultiplier + 'x';
+    }
+
+    function seedInitialChat() {
+      const feed = document.getElementById('chatMessages');
+      feed.innerHTML = '';
+      appendChatBubble('bot', 'Welcome to Ahwa.exe · Fenjan Café!\n\nJust type your order in Arabic, English, or Franco — e.g. "2 spanish latte and a croissant, delivery".');
+    }
+
+    function resetChatSession() {
+      const sid = channelSenders[currentChannel];
+      delete carts[sid];
+      seedInitialChat();
+      seedInitialExecutionLog();
+      renderLiveCartCard();
+    }
+
+    function seedInitialExecutionLog() {
+      const feed = document.getElementById('executionLogFeed');
+      feed.innerHTML = `
+        <div class="inner-card rounded-2xl p-3.5 text-xs text-sand space-y-1">
+          <div class="font-mono text-copper-300 font-semibold">✓ Studio Ready · 36 n8n nodes synced</div>
+          <div class="text-ash">Send a DM on the left or click a status button in Kitchen Desk on the right to watch each n8n node execute step-by-step.</div>
+        </div>
+      `;
+    }
+
+    function clearExecutionCards() {
+      document.getElementById('executionLogFeed').innerHTML = '';
+      document.getElementById('execTimerBadge').textContent = '0.00s';
+    }
+
+    function nowClock() {
+      return new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function sleep(ms) {
+      return new Promise(r => setTimeout(r, ms / speedMultiplier));
+    }
+
+    let timerHandle = null;
+    let execStart = 0;
+
+    function startTimer(wfTag) {
+      clearInterval(timerHandle);
+      execStart = performance.now();
+      document.getElementById('execWfTag').textContent = wfTag;
+      document.getElementById('execPulseDot').className = 'w-2 h-2 rounded-full bg-sage-400 animate-ping shrink-0';
+      timerHandle = setInterval(() => {
+        document.getElementById('execTimerBadge').textContent = ((performance.now() - execStart) / 1000).toFixed(2) + 's';
+      }, 40);
+    }
+
+    function stopTimer() {
+      clearInterval(timerHandle);
+      document.getElementById('execTimerBadge').textContent = ((performance.now() - execStart) / 1000).toFixed(2) + 's';
+      document.getElementById('execPulseDot').className = 'w-2 h-2 rounded-full bg-copper-400 shrink-0';
+    }
+
+    let stepUid = 0;
+
+    async function pushExecutionStep(title, detail, payload, tone) {
+      const feed = document.getElementById('executionLogFeed');
+      const id = 'step-' + (++stepUid);
+      const timeStr = nowClock();
+      document.getElementById('execLiveBanner').textContent = title + ' — ' + detail;
+
+      const card = document.createElement('div');
+      card.id = id;
+      card.className = 'inner-card step-running rounded-2xl p-3.5 transition cursor-pointer item-pop';
+      const titleColor = tone === 'green' ? 'text-sage-300' : (tone === 'purple' ? 'text-purple-300' : 'text-copper-300');
+
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="font-mono text-xs font-bold ${titleColor} flex items-center gap-1.5">
+            <span id="${id}-icon">◌</span>
+            <span>${escapeHtml(title)}</span>
+          </div>
+          <span class="font-mono text-[10px] text-ash shrink-0">${timeStr}</span>
+        </div>
+        <div class="font-mono text-[11px] text-sand mt-1 leading-relaxed">${escapeHtml(detail)}</div>
+        <pre id="${id}-json" class="hidden mt-2.5 p-2.5 rounded-xl bg-mocha-950 border border-copper-300/12 text-[10px] font-mono text-copper-300/90 overflow-x-auto leading-relaxed">${escapeHtml(JSON.stringify(payload, null, 2))}</pre>
+      `;
+
+      card.addEventListener('click', () => {
+        document.getElementById(id + '-json').classList.toggle('hidden');
+      });
+
+      feed.appendChild(card);
+      feed.scrollTop = feed.scrollHeight;
+
+      await sleep(230);
+      card.classList.remove('step-running');
+      const ic = document.getElementById(id + '-icon');
+      if (ic) ic.textContent = '✓';
+    }
+
+    // =====================================================
+    // 5. WF-01 ENGINE: DM ORDERS (MESSENGER + INSTAGRAM)
+    // =====================================================
+    function sendQuickMessage(text) {
+      if (isExecuting) return;
+      document.getElementById('chatInput').value = text;
+      handleChatSubmit(new Event('submit'));
+    }
+
+    async function handleChatSubmit(e) {
+      e.preventDefault();
+      if (isExecuting) return;
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      await processIncomingDM(text);
+    }
+
+    async function processIncomingDM(text) {
+      isExecuting = true;
+      try {
+        clearExecutionCards();
+        startTimer('WF-01');
+
+        const senderId = channelSenders[currentChannel];
+        const platform = currentChannel === 'Sandbox' ? 'Messenger' : currentChannel;
+
+        appendChatBubble('user', text);
+
+        // 1. Trigger & Read Message
+        await pushExecutionStep(
+          currentChannel === 'Sandbox' ? 'Sample DM → Read Message' : platform + ' Trigger → Read Message',
+          'platform = ' + platform + ' · sender_id = ' + senderId,
+          { platform: platform, sender_id: senderId, recipient_id: '247963295069792', text: text }
+        );
+
+        // 2. Read Menu & Find Cart
+        if (!carts[senderId]) {
+          carts[senderId] = { customer_id: senderId, platform: platform, items: [], fulfilment: '', address: '', status: 'open' };
+        }
+        const userCart = carts[senderId];
+        await pushExecutionStep(
+          'Read Menu + Find Cart',
+          menuItems.filter(m => m.available).length + '/' + menuItems.length + ' available · cart items = ' + userCart.items.length,
+          { available_items: menuItems.filter(m => m.available).length, open_cart: userCart }
+        );
+
+        // 3. Build AI Prompt & AI Read Order (Gemini 3.5 Flash-Lite)
+        const ai = parseCustomerMessage(text);
+        await pushExecutionStep(
+          'AI Read Order',
+          'Gemini intent = ' + ai.intent + ' · lang = ' + ai.language + (ai.items.length ? ' · items = ' + ai.items.length : ''),
+          ai,
+          'purple'
+        );
+
+        // 4. Decide Reply (Exact JS Guardrails from WF-01)
+        const decision = runDecideReply(ai, userCart, platform, senderId);
+        await pushExecutionStep(
+          'Decide Reply',
+          'action = ' + decision.action + ' · prices from the sheet · total = ' + decision.total + ' EGP',
+          decision
+        );
+
+        // 5. Route Action (5-way Switch)
+        await pushExecutionStep(
+          'Route Action',
+          '→ ' + decision.action,
+          { switch_rule: decision.action, output_branch: decision.action }
+        );
+
+        // 6. Execute Matched Branch Nodes
+        if (decision.action === 'confirm') {
+          const newOrder = {
+            order_id: decision.order_id,
+            platform: platform,
+            customer_id: senderId,
+            language: decision.language,
+            items: decision.items_display,
+            subtotal_egp: decision.subtotal,
+            delivery_egp: decision.delivery,
+            total_egp: decision.total,
+            fulfilment: decision.fulfilment,
+            address: decision.address,
+            status: 'new',
+            updated_at: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+          };
+          orders.unshift(newOrder);
+
+          await pushExecutionStep(
+            'Save Order',
+            decision.order_id + ' added to Orders · ' + decision.total + ' EGP',
+            newOrder,
+            'green'
+          );
+
+          userCart.items = [];
+          userCart.fulfilment = '';
+          userCart.address = '';
+          userCart.status = 'closed';
+
+          await pushExecutionStep(
+            'Close Cart',
+            'cart closed for ' + senderId,
+            { customer_id: senderId, status: 'closed', items_json: '[]' }
+          );
+
+          const alertMsg = '🆕 New order ' + decision.order_id + ' (' + platform + ')\n' +
+            decision.items_text + '\nTotal: ' + decision.total + ' EGP (' + decision.fulfilment + ')' +
+            (decision.address ? '\nAddress: ' + decision.address : '');
+
+          telegramAlerts.unshift({
+            bot: '@dawaa_bot (Kitchen)',
+            time: newOrder.updated_at,
+            text: alertMsg
+          });
+
+          await pushExecutionStep(
+            'Kitchen Alert',
+            'Telegram alert sent (@dawaa_bot)',
+            { chatId: '1223529582', text: alertMsg },
+            'green'
+          );
+          setDeskTab('orders');
+
+        } else if (decision.action === 'cart') {
+          userCart.status = 'open';
+          await pushExecutionStep(
+            'Save Cart',
+            'cart updated · ' + userCart.items.length + ' line(s) · ' + decision.total + ' EGP',
+            userCart
+          );
+          setDeskTab('orders');
+
+        } else if (decision.action === 'clear') {
+          userCart.items = [];
+          userCart.fulfilment = '';
+          userCart.address = '';
+          userCart.status = 'closed';
+          await pushExecutionStep(
+            'Empty Cart',
+            'cart cleared & closed in Sheets',
+            { customer_id: senderId, status: 'closed' }
+          );
+
+        } else if (decision.action === 'human') {
+          const escMsg = '🙋 A customer needs a person on ' + platform + ':\n"' + text + '"\n\nReply from the page inbox in Meta Business Suite.';
+          telegramAlerts.unshift({
+            bot: '@SOUS_bot (Human Handoff)',
+            time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+            text: escMsg
+          });
+          await pushExecutionStep(
+            'Call a Human',
+            'Escalation sent to @SOUS_bot on Telegram',
+            { chatId: '7714106732', text: escMsg },
+            'purple'
+          );
+          setDeskTab('tg');
+        }
+
+        // 7. Real Customer? -> Send Reply -> Check Delivery
+        if (decision.is_real_user) {
+          await pushExecutionStep(
+            'Send Reply → Check Delivery',
+            'Meta Graph v21.0 RESPONSE delivered to ' + platform,
+            { messaging_type: 'RESPONSE', recipient: senderId, delivered: true },
+            'green'
+          );
+        } else {
+          await pushExecutionStep(
+            'Real Customer? → FALSE',
+            'sender_id is TEST-1 · skipped external Meta send',
+            { is_real_user: false, mode: 'sandbox' }
+          );
+        }
+
+        // Optional Live n8n Bridge Forwarding
+        if (liveWebhookWf1) {
+          fetch(liveWebhookWf1, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ platform: platform, sender_id: senderId, text: text })
+          }).catch(() => {});
+        }
+
+        appendChatBubble('bot', decision.reply);
+        renderLiveCartCard();
+        renderKitchenDesk();
+        renderTelegramAlerts();
+        stopTimer();
+      } finally {
+        isExecuting = false;
+      }
+    }
+
+    function normalizeArabicDigits(str) {
+      return str.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    }
+
+    function parseCustomerMessage(raw) {
+      const normalized = normalizeArabicDigits(raw);
+      const lower = normalized.toLowerCase();
+      const hasArabicChars = /[\u0600-\u06FF]/.test(normalized);
+      const hasFranco = /\b(3ayez|ayez|eb3at|tawseel|estelam|akeed|tamam|ahwa|qahwa|shai|jebna)\b/i.test(lower);
+      const language = (hasArabicChars || hasFranco) ? 'ar' : 'en';
+
+      let fulfilment = '';
+      if (/\b(delivery|deliver|tawseel)\b/i.test(lower) || /توصيل|دليفري/.test(normalized)) {
+        fulfilment = 'delivery';
+      } else if (/\b(pickup|pick up|store|estelam)\b/i.test(lower) || /استلام|من المحل/.test(normalized)) {
+        fulfilment = 'pickup';
+      }
+
+      // Extract address
+      let address = '';
+      const addrExplicit = normalized.match(/(?:to|address|عنوان|على)\s+([^.!?\n]+)/i);
+      if (addrExplicit && addrExplicit[1].trim().length > 5) {
+        address = addrExplicit[1].trim();
+      } else if (/(شارع|عمارة|المعادي|الهرم|الجيزة|الدقي|التجمع|مدينة نصر|st\b|street|maadi|giza|cairo|haram|dokki)/i.test(normalized)) {
+        address = normalized.trim();
+      }
+
+      // Parse items (supports Arabic numbers like ٢ converted to 2)
+      const patterns = [
+        { id: 'D04', re: /(\d+)?\s*(?:x\s*)?(?:spanish\s*latte|spanish|سبانش\s*لاتيه|سبانش)/i },
+        { id: 'D06', re: /(\d+)?\s*(?:x\s*)?(?:iced\s*caramel\s*latte|caramel\s*latte|آيس\s*كراميل\s*لاتيه|ايس\s*كراميل|كراميل\s*لاتيه)/i },
+        { id: 'D01', re: /(\d+)?\s*(?:x\s*)?(?:turkish\s*coffee|turkish\s*ahwa|turkish|ahwa|qahwa|قهوة\s*تركي|قهوه\s*تركي|تركي)/i },
+        { id: 'D02', re: /(\d+)?\s*(?:x\s*)?(?:espresso|اسبريسو|إسبريسو)/i },
+        { id: 'D03', re: /(\d+)?\s*(?:x\s*)?(?:cappuccino|كابتشينو)/i },
+        { id: 'D05', re: /(\d+)?\s*(?:x\s*)?(?:mint\s*tea|شاي\s*بالنعناع|شاي\s*نعناع|شاي)/i },
+        { id: 'D07', re: /(\d+)?\s*(?:x\s*)?(?:karkade|hibiscus|كركديه)/i },
+        { id: 'D08', re: /(\d+)?\s*(?:x\s*)?(?:mango\s*juice|mango|عصير\s*مانجو|مانجو)/i },
+        { id: 'D09', re: /(\d+)?\s*(?:x\s*)?(?:iced\s*americano|americano|آيس\s*أمريكانو|امريكانو)/i },
+        { id: 'B02', re: /(\d+)?\s*(?:x\s*)?(?:butter\s*croissant|كرواسون\s*زبدة)/i },
+        { id: 'B01', re: /(\d+)?\s*(?:x\s*)?(?:cheese\s*croissant|كرواسون\s*جبنة|كرواسون\s*جبنه|croissant|كرواسون)/i },
+        { id: 'B03', re: /(\d+)?\s*(?:x\s*)?(?:zaatar\s*manousheh|manousheh|zaatar|مناقيش\s*زعتر|مناقيش|زعتر)/i },
+        { id: 'S01', re: /(\d+)?\s*(?:x\s*)?(?:san\s*sebastian|cheesecake|تشيز\s*كيك)/i },
+        { id: 'S02', re: /(\d+)?\s*(?:x\s*)?(?:fudge\s*brownie|brownie|براوني)/i }
+      ];
+
+      const items = [];
+      let matchedCroissantButter = false;
+      for (const p of patterns) {
+        if (p.id === 'B01' && matchedCroissantButter) continue;
+        const m = normalized.match(p.re);
+        if (m) {
+          if (p.id === 'B02') matchedCroissantButter = true;
+          const qty = m[1] ? Math.min(MAX_QTY, Math.max(1, parseInt(m[1], 10))) : 1;
+          items.push({ item_id: p.id, qty: qty });
+        }
+      }
+
+      // Determine Intent
+      let intent = 'question';
+      if (/\b(human|person|manager|complaint|problem|agent)\b/i.test(lower) || /مشكلة|شكوى|مدير|موظف|اكلم حد/.test(normalized)) {
+        intent = 'human';
+      } else if (/\b(cancel|clear|empty)\b/i.test(lower) || /الغاء|إلغاء|امسح|الغي/.test(normalized)) {
+        intent = 'cancel';
+      } else if ((/\b(confirm|yes|ok|okay|akeed|tamam)\b/i.test(lower) || /^(تمام|تأكيد|تاكيد|أكد|اكد|ماشي)/.test(normalized.trim())) && items.length === 0) {
+        intent = 'confirm';
+      } else if (items.length > 0) {
+        intent = 'order';
+      } else if (fulfilment || address) {
+        intent = 'details';
+      } else if (/\b(menu|price|prices)\b/i.test(lower) || /منيو|الاسعار|الأسعار|عندكم/.test(normalized)) {
+        intent = 'menu';
+      } else if (/^(hi|hello|hey|salam)\b/i.test(lower) || /^(اهلا|أهلا|السلام عليكم|صباح|مساء|هاي)/.test(normalized.trim())) {
+        intent = 'greeting';
+      }
+
+      return {
+        intent: intent,
+        items: items,
+        remove: [],
+        replace_cart: false,
+        fulfilment: fulfilment,
+        address: address,
+        language: language,
+        answer: intent === 'question'
+          ? (language === 'ar'
+            ? 'نفتح يومياً في القاهرة من ٨ الصبح لنص الليل! اكتب "منيو" لعرض المشروبات والأسعار.'
+            : 'We are open daily in Cairo from 8:00 AM until midnight! Type "menu" to see what we have.')
+          : ''
+      };
+    }
+
+    function runDecideReply(ai, userCart, platform, senderId) {
+      const ar = ai.language === 'ar';
+      const t = (en, a) => (ar ? a : en);
+      const EGP = t('EGP', 'ج.م');
+
+      if (ai.fulfilment) userCart.fulfilment = ai.fulfilment;
+      if (ai.address && ai.address.length > 5) userCart.address = ai.address;
+
+      const byId = Object.fromEntries(menuItems.map(m => [m.item_id, m]));
+      const sub = () => userCart.items.reduce((s, l) => s + l.qty * l.price, 0);
+      const fee = () => (userCart.fulfilment === 'delivery' ? DELIVERY_FEE : 0);
+
+      const cartText = () =>
+        userCart.items.map(l => l.qty + ' × ' + (ar ? l.name_ar : l.name) + ' — ' + (l.qty * l.price) + ' ' + EGP).join('\n') +
+        (fee() ? '\n' + t('Delivery', 'التوصيل') + ' — ' + fee() + ' ' + EGP : '') +
+        '\n' + t('Total', 'الإجمالي') + ': ' + (sub() + fee()) + ' ' + EGP;
+
+      const menuText = () => {
+        const avail = menuItems.filter(m => m.available).slice(0, 8);
+        return t('Fenjan menu (EGP):\n', 'منيو فنجان (بالجنيه):\n') +
+          avail.map(m => '• ' + (ar ? m.name_ar : m.name_en) + ' — ' + m.price_egp + ' ' + EGP).join('\n') +
+          t('\n\nJust type your order, e.g. "2 spanish latte and a croissant, delivery".', '\n\nاكتب طلبك، مثلاً: "٢ سبانش لاتيه وكرواسون جبنة، توصيل".');
+      };
+
+      const nextStep = () => !userCart.fulfilment
+        ? t('Pickup or delivery?', 'استلام من المحل ولا توصيل؟')
+        : (userCart.fulfilment === 'delivery' && !userCart.address)
+          ? t('Please send your delivery address 📍', 'ابعتلي عنوان التوصيل 📍')
+          : t('Reply "confirm" to place your order.', 'اكتب "تأكيد" عشان نبدأ نحضر طلبك.');
+
+      const order_id = 'F-261201-' + Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X');
+      let action = 'reply';
+      let reply = '';
+      const notes = [];
+
+      if (ai.intent === 'greeting' || ai.intent === 'menu') {
+        reply = (ai.intent === 'greeting' ? t('Welcome to Fenjan!\n\n', 'أهلاً بيك في فنجان!\n\n') : '') + menuText();
+      } else if (ai.intent === 'order' || ai.intent === 'details') {
+        for (const it of ai.items) {
+          const m = byId[it.item_id];
+          if (!m) continue;
+          if (!m.available) {
+            notes.push(t('⚠️ ' + m.name_en + ' is not available today.', '⚠️ ' + m.name_ar + ' مش متاح النهاردة.'));
+            continue;
+          }
+          const ex = userCart.items.find(l => l.item_id === m.item_id);
+          if (ex) ex.qty = Math.min(MAX_QTY, ex.qty + it.qty);
+          else userCart.items.push({ item_id: m.item_id, name: m.name_en, name_ar: m.name_ar, price: m.price_egp, qty: it.qty });
+        }
+
+        if (!userCart.items.length) {
+          action = 'reply';
+          reply = (notes.length ? notes.join('\n') + '\n\n' : '') + menuText();
+        } else {
+          action = 'cart';
+          reply = (notes.length ? notes.join('\n') + '\n\n' : '') +
+            t('🧾 Your order:\n', '🧾 طلبك:\n') + cartText() + '\n\n' + nextStep();
+        }
+      } else if (ai.intent === 'confirm') {
+        if (!userCart.items.length) {
+          reply = t('Your cart is empty. Tell me what you would like:\n\n', 'السلة فاضية، قولي تحب تطلب إيه:\n\n') + menuText();
+        } else if (!userCart.fulfilment || (userCart.fulfilment === 'delivery' && !userCart.address)) {
+          action = 'cart';
+          reply = t('Almost there! ', 'خلاص قربنا! ') + nextStep();
+        } else {
+          action = 'confirm';
+          reply = t('✅ Order ' + order_id + ' confirmed!\n\n', '✅ تم تأكيد طلبك ' + order_id + '!\n\n') +
+            cartText() + '\n\n' +
+            (userCart.fulfilment === 'delivery'
+              ? t('Delivery to: ' + userCart.address + '\nWe will message you when it is on the way.', 'التوصيل على: ' + userCart.address + '\nهنبعتلك أول ما يخرج للتوصيل.')
+              : t('We will message you when it is ready for pickup.', 'هنبعتلك أول ما يجهز للاستلام.'));
+        }
+      } else if (ai.intent === 'cancel') {
+        action = 'clear';
+        reply = t('Done, your cart is cleared. Send anything to start again.', 'تمام، السلة اتمسحت. ابعت أي حاجة ونبدأ من جديد.');
+      } else if (ai.intent === 'human') {
+        action = 'human';
+        reply = t('Sure, a team member will reply here shortly.', 'أكيد، حد من الفريق هيرد عليك هنا حالاً.');
+      } else {
+        reply = ai.answer + (userCart.items.length ? '\n\n' + t('Your cart:\n', 'سلتك:\n') + cartText() + '\n\n' + nextStep() : '');
+      }
+
+      return {
+        action: action,
+        reply: reply,
+        platform: platform,
+        sender_id: senderId,
+        is_real_user: senderId !== 'TEST-1',
+        language: ar ? 'ar' : 'en',
+        order_id: order_id,
+        items_text: userCart.items.map(l => l.qty + 'x ' + l.name).join(', '),
+        items_display: userCart.items.map(l => l.qty + ' × ' + l.name).join(', '),
+        subtotal: sub(),
+        delivery: fee(),
+        total: sub() + fee(),
+        fulfilment: userCart.fulfilment,
+        address: userCart.address
+      };
+    }
+
+    // =====================================================
+    // 6. WF-02 ENGINE: KITCHEN STATUS & DAILY SPECIALS CRON
+    // =====================================================
+    async function updateOrderStatus(orderId, newStatus) {
+      if (isExecuting) return;
+      const order = orders.find(o => o.order_id === orderId);
+      if (!order) return;
+
+      isExecuting = true;
+      try {
+        const note = document.getElementById('kitchenNoteInput').value.trim();
+        clearExecutionCards();
+        startTimer('WF-02A');
+
+        await pushExecutionStep(
+          'Kitchen Status Form',
+          'order_id = ' + orderId + ' · status = ' + newStatus,
+          { order_id: orderId, status: newStatus, note: note }
+        );
+
+        await pushExecutionStep(
+          'Find Order',
+          'matched row in Orders sheet (' + order.platform + ')',
+          { order_id: order.order_id, customer_id: order.customer_id, language: order.language }
+        );
+
+        const messages = {
+          ar: {
+            preparing: 'طلبك رقم ' + orderId + ' بيتجهز دلوقتي في فنجان ☕',
+            ready: 'طلبك رقم ' + orderId + ' جاهز للاستلام! 🎉',
+            out_for_delivery: 'طلبك رقم ' + orderId + ' خرج مع المندوب وفي الطريق ليك 🛵',
+            delivered: 'تم توصيل طلبك رقم ' + orderId + '. بالهنا والشفا! ☕✨',
+            cancelled: 'تم إلغاء طلبك رقم ' + orderId + '. لو في أي استفسار ابعتلنا هنا.'
+          },
+          en: {
+            preparing: 'Your order ' + orderId + ' is now being prepared at Fenjan ☕',
+            ready: 'Your order ' + orderId + ' is ready for pickup! 🎉',
+            out_for_delivery: 'Your order ' + orderId + ' is out for delivery 🛵',
+            delivered: 'Your order ' + orderId + ' has been delivered. Enjoy! ☕✨',
+            cancelled: 'Your order ' + orderId + ' has been cancelled. Message us if you need help.'
+          }
+        };
+
+        const dict = order.language === 'en' ? messages.en : messages.ar;
+        let text = dict[newStatus] || dict.preparing;
+        if (note) text += '\n' + note;
+
+        await pushExecutionStep(
+          'Prepare Status Update → Order Exists?',
+          'order_found = true · localized (' + order.language + ')',
+          { order_found: true, status: newStatus, can_send: order.customer_id !== 'TEST-1', message: text }
+        );
+
+        order.status = newStatus;
+        order.updated_at = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+        await pushExecutionStep(
+          'Update Order Status',
+          'Orders sheet updated → ' + newStatus,
+          { order_id: orderId, status: newStatus, updated_at: order.updated_at },
+          'green'
+        );
+
+        if (order.customer_id && order.customer_id !== 'TEST-1') {
+          await pushExecutionStep(
+            'Has Customer ID? → Message Customer',
+            'Meta Graph v21.0 UPDATE DM pushed to ' + order.customer_id,
+            { messaging_type: 'UPDATE', recipient: order.customer_id, text: text },
+            'green'
+          );
+        } else {
+          await pushExecutionStep(
+            'Has Customer ID? → FALSE',
+            'Sandbox TEST-1 order · skipped external Meta DM',
+            { can_send: false }
+          );
+        }
+
+        if (liveWebhookWf2) {
+          fetch(liveWebhookWf2, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ order_id: orderId, status: newStatus, note: note })
+          }).catch(() => {});
+        }
+
+        appendChatBubble('bot', text);
+        document.getElementById('kitchenNoteInput').value = '';
+        renderKitchenDesk();
+        stopTimer();
+      } finally {
+        isExecuting = false;
+      }
+    }
+
+    async function runDailySpecialsCron() {
+      if (isExecuting) return;
+      isExecuting = true;
+      try {
+        clearExecutionCards();
+        startTimer('WF-02B');
+
+        await pushExecutionStep('Daily Specials Trigger', 'Scheduled 10:00 AM (Africa/Cairo)', { hour: 10, timezone: 'Africa/Cairo' });
+        await pushExecutionStep('Read Specials', 'Loaded active row from Specials sheet', { sheet: 'Specials', active: 'yes' });
+
+        const postText = 'عرض اليوم في فنجان ☕✨\nكورتادو كراميل + كرواسون زبدة فريش بـ 95 ج.م بس طول اليوم!';
+        await pushExecutionStep('Pick Today\'s Special → Has Special?', 'has_special = true', { has_special: true, post_message: postText });
+        await pushExecutionStep('Post to Facebook Page', 'Published to Page 247963295069792 /feed', { node: '247963295069792', edge: 'feed', message: postText }, 'green');
+
+        fbPosts.unshift({
+          time: 'Just now · Simulated Cron',
+          text: postText
+        });
+        renderFbFeed();
+        stopTimer();
+      } finally {
+        isExecuting = false;
+      }
+    }
+
+    // =====================================================
+    // 7. RENDERERS (CHAT, KITCHEN TICKETS, TELEGRAM, FB)
+    // =====================================================
+    function appendChatBubble(role, text) {
+      const feed = document.getElementById('chatMessages');
+      const isAr = /[\u0600-\u06FF]/.test(text);
+      const wrap = document.createElement('div');
+      wrap.className = (role === 'user' ? 'flex justify-end ' : 'flex justify-start ') + 'item-pop';
+
+      if (role === 'user') {
+        wrap.innerHTML = `<div dir="${isAr ? 'rtl' : 'ltr'}" class="max-w-[85%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-gradient-to-br from-copper-300 to-copper-400 text-mocha-950 font-semibold text-xs leading-relaxed shadow-md whitespace-pre-line">${escapeHtml(text)}</div>`;
+      } else {
+        wrap.innerHTML = `<div dir="${isAr ? 'rtl' : 'ltr'}" class="max-w-[88%] px-4 py-3 rounded-2xl rounded-bl-sm bg-mocha-800/95 border border-copper-300/14 text-cream text-xs leading-relaxed shadow whitespace-pre-line">${escapeHtml(text)}</div>`;
+      }
+
+      feed.appendChild(wrap);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function renderLiveCartCard() {
+      const sid = channelSenders[currentChannel];
+      const cart = carts[sid];
+      const box = document.getElementById('liveCartCard');
+      if (!cart || !cart.items.length) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      const sub = cart.items.reduce((s, l) => s + l.qty * l.price, 0);
+      const fee = cart.fulfilment === 'delivery' ? DELIVERY_FEE : 0;
+      document.getElementById('liveCartBody').innerHTML =
+        cart.items.map(l => '<div class="flex justify-between"><span>' + l.qty + ' × ' + escapeHtml(l.name) + '</span><span class="font-mono text-copper-300">' + (l.qty * l.price) + ' EGP</span></div>').join('') +
+        (fee ? '<div class="flex justify-between text-sand"><span>Delivery</span><span class="font-mono">25 EGP</span></div>' : '') +
+        '<div class="flex justify-between font-bold pt-1.5 border-t border-copper-300/10"><span>Total</span><span class="font-mono text-copper-300">' + (sub + fee) + ' EGP</span></div>';
+    }
+
+    function statusProgressPct(status) {
+      return { new: 22, preparing: 50, ready: 78, out_for_delivery: 85, delivered: 100, cancelled: 100 }[status] || 22;
+    }
+
+    function statusPillStyle(status) {
+      if (status === 'cancelled') return 'bg-rose-500/15 text-rose-300 border-rose-400/30';
+      if (status === 'delivered' || status === 'ready') return 'bg-sage-500/15 text-sage-300 border-sage-400/30';
+      return 'bg-copper-500/15 text-copper-300 border-copper-400/30';
+    }
+
+    function renderKitchenDesk() {
+      const container = document.getElementById('kitchenTicketsList');
+      container.innerHTML = orders.map(o => {
+        const pct = statusProgressPct(o.status);
+        const barColor = o.status === 'cancelled' ? 'bg-rose-500' : (o.status === 'delivered' ? 'bg-sage-400' : 'bg-gradient-to-r from-copper-400 to-copper-500');
+        return `
+          <div class="inner-card rounded-2xl p-4 space-y-3 item-pop">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-mono font-bold text-xs text-cream flex items-center gap-1.5">
+                <span>🧾</span>
+                <span>${o.order_id}</span>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${statusPillStyle(o.status)}">
+                ${o.status.replace(/_/g, ' ')}
+              </span>
+            </div>
+
+            <div class="flex items-start justify-between gap-3">
+              <div class="text-xs text-sand leading-relaxed">${escapeHtml(o.items)}</div>
+              <div class="text-right shrink-0">
+                <div class="font-display font-bold text-sm text-cream">${o.total_egp}</div>
+                <div class="text-[10px] font-mono text-ash">EGP</div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 text-[11px] text-sand">
+              <span>${o.fulfilment === 'delivery' ? '🛵 Delivery' : '🛍️ Pickup'} · ${o.platform}</span>
+              <span class="truncate max-w-[175px] text-cream/90" dir="auto">${escapeHtml(o.address || 'In-store pickup')}</span>
+            </div>
+
+            <!-- Sleek Progress Track -->
+            <div class="h-1.5 w-full rounded-full bg-mocha-800 overflow-hidden">
+              <div class="h-full rounded-full ${barColor} transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+
+            <!-- One-Click WF-02A Status Buttons -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="updateOrderStatus('${o.order_id}', 'preparing')" class="py-2 px-2.5 rounded-xl bg-mocha-850 hover:bg-mocha-700 border border-copper-300/15 text-[11px] font-semibold text-cream transition cursor-pointer">☕ Preparing</button>
+              <button onclick="updateOrderStatus('${o.order_id}', 'ready')" class="py-2 px-2.5 rounded-xl bg-mocha-850 hover:bg-mocha-700 border border-copper-300/15 text-[11px] font-semibold text-cream transition cursor-pointer">🎉 Ready</button>
+              <button onclick="updateOrderStatus('${o.order_id}', 'out_for_delivery')" class="py-2 px-2.5 rounded-xl bg-mocha-850 hover:bg-mocha-700 border border-copper-300/15 text-[11px] font-semibold text-cream transition cursor-pointer">🛵 Out for delivery</button>
+              <button onclick="updateOrderStatus('${o.order_id}', 'delivered')" class="py-2 px-2.5 rounded-xl bg-sage-500/12 hover:bg-sage-500/20 border border-sage-400/25 text-[11px] font-semibold text-sage-300 transition cursor-pointer">✨ Delivered</button>
+            </div>
+            <button onclick="updateOrderStatus('${o.order_id}', 'cancelled')" class="w-full py-1.5 rounded-xl bg-mocha-900 hover:bg-rose-500/15 border border-rose-400/20 text-[11px] font-medium text-rose-300/90 transition cursor-pointer">✕ Cancel order</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTelegramAlerts() {
+      document.getElementById('tgCountMini').textContent = telegramAlerts.length;
+      document.getElementById('telegramAlertsList').innerHTML = telegramAlerts.map(a => `
+        <div class="inner-card rounded-2xl p-3.5 space-y-1.5 item-pop">
+          <div class="flex items-center justify-between text-[10px] font-mono">
+            <span class="text-sky-300 font-bold">${escapeHtml(a.bot)}</span>
+            <span class="text-ash">${escapeHtml(a.time)}</span>
+          </div>
+          <p class="text-[11px] font-mono text-cream/90 whitespace-pre-line leading-relaxed">${escapeHtml(a.text)}</p>
+        </div>
+      `).join('');
+    }
+
+    function renderFbFeed() {
+      document.getElementById('fbFeedMiniList').innerHTML = fbPosts.map(p => `
+        <div class="inner-card rounded-2xl p-3.5 space-y-1.5 item-pop">
+          <div class="flex items-center justify-between text-[10px] font-mono">
+            <span class="text-sky-300 font-bold">Fenjan Café · Page Feed</span>
+            <span class="text-ash">${escapeHtml(p.time)}</span>
+          </div>
+          <p class="text-xs text-cream/90 whitespace-pre-line leading-relaxed" dir="rtl">${escapeHtml(p.text)}</p>
+        </div>
+      `).join('');
+    }
+
+    // =====================================================
+    // 8. MODALS & UTILITIES
+    // =====================================================
+    function openBridgeModal() { document.getElementById('bridgeModal').classList.remove('hidden'); }
+    function closeBridgeModal() { document.getElementById('bridgeModal').classList.add('hidden'); }
+
+    function saveBridge() {
+      liveWebhookWf1 = document.getElementById('webhookWf1Input').value.trim();
+      liveWebhookWf2 = document.getElementById('webhookWf2Input').value.trim();
+      const live = Boolean(liveWebhookWf1 || liveWebhookWf2);
+      document.getElementById('statusPillText').textContent = live ? 'Live · webhook bridged' : 'Live · n8n synced';
+      closeBridgeModal();
+    }
+
+    function resetBridge() {
+      document.getElementById('webhookWf1Input').value = '';
+      document.getElementById('webhookWf2Input').value = '';
+      saveBridge();
+    }
+
+    function openReadmeModal() { document.getElementById('readmeModal').classList.remove('hidden'); }
+    function closeReadmeModal() { document.getElementById('readmeModal').classList.add('hidden'); }
+
+    function copyReadmeText() {
+      const ta = document.getElementById('readmeTextarea');
+      ta.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(ta.value);
+      const btn = document.getElementById('copyReadmeBtn');
+      btn.textContent = '✓ Copied!';
+      setTimeout(() => { btn.textContent = 'Copy Markdown'; }, 2000);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
