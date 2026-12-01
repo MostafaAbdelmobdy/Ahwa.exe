@@ -1,0 +1,685 @@
+{
+  "name": "Ahwa.exe 2 — Order Status & Daily Specials (PRO)",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Fenjan Kitchen — Update Order Status",
+        "formDescription": "حدّث حالة الطلب وهيتبعت إشعار تلقائي للعميل",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "order_id",
+              "placeholder": "F-261128-XXXX",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "status",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "preparing"
+                  },
+                  {
+                    "option": "ready"
+                  },
+                  {
+                    "option": "out_for_delivery"
+                  },
+                  {
+                    "option": "delivered"
+                  },
+                  {
+                    "option": "cancelled"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "note",
+              "placeholder": "ملاحظة إضافية للعميل (اختياري)"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c89248ae-7188-46cc-b9ed-03f706feca85",
+      "name": "Kitchen Status Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        288,
+        432
+      ],
+      "webhookId": "60b07a6d-cb48-439d-a603-ed0ec9bf48e9"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1KPMG6elLzwwBXXYE4anI-i51IJMz896VRAVyzbwnZzk",
+          "mode": "list",
+          "cachedResultName": "Fenjan Café · Orders by DM",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1KPMG6elLzwwBXXYE4anI-i51IJMz896VRAVyzbwnZzk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 670333777,
+          "mode": "list",
+          "cachedResultName": "Orders",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/16l-X9RGF_xLOYCWgmP6D5q2sSHPJTckmhiDIkBIpvOk/edit#gid=670333777"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "order_id",
+              "lookupValue": "={{ String($json.order_id || '').trim().toUpperCase() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2fbf61cd-e667-40d2-aa17-463a5b05c2b3",
+      "name": "Find Order",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        528,
+        432
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pYsU4OaieiWxdjhG",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const form = $('Kitchen Status Form').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && String(r.order_id || '').trim());\nconst order = rows[0] || null;\n\nconst orderId = String(form.order_id || '').trim().toUpperCase();\nconst status = String(form.status || 'preparing').trim();\nconst note = String(form.note || '').trim();\n\nif (!order) {\n  return [{\n    json: {\n      order_found: false,\n      order_id: orderId,\n      status,\n      can_send: false,\n      error_reason: `Order ${orderId} not found in Orders sheet`\n    }\n  }];\n}\n\nconst senderId = String(order.customer_id || order.sender_id || '').trim();\nconst recipientId = String(order.recipient_id || '247963295069792').trim();\nconst platform = String(order.platform || 'Messenger').trim();\nconst lang = String(order.language || 'ar').toLowerCase();\n\nconst messages = {\n  ar: {\n    preparing: `طلبك رقم ${orderId} بيتجهز دلوقتي في فنجان ☕`,\n    ready: `طلبك رقم ${orderId} جاهز للاستلام! 🎉`,\n    out_for_delivery: `طلبك رقم ${orderId} خرج مع المندوب وفي الطريق ليك 🛵`,\n    delivered: `تم توصيل طلبك رقم ${orderId}. بالهنا والشفا! ☕✨`,\n    cancelled: `تم إلغاء طلبك رقم ${orderId}. لو في أي استفسار ابعتلنا هنا.`\n  },\n  en: {\n    preparing: `Your order ${orderId} is now being prepared at Fenjan ☕`,\n    ready: `Your order ${orderId} is ready for pickup! 🎉`,\n    out_for_delivery: `Your order ${orderId} is out for delivery 🛵`,\n    delivered: `Your order ${orderId} has been delivered. Enjoy! ☕✨`,\n    cancelled: `Your order ${orderId} has been cancelled. Message us if you need help.`\n  }\n};\n\nconst dict = lang === 'en' ? messages.en : messages.ar;\nlet text = dict[status] || dict.preparing;\nif (note) text += `\\n${note}`;\n\nreturn [{\n  json: {\n    order_found: true,\n    order_id: orderId,\n    status,\n    updated_at: $now.setZone('Africa/Cairo').toFormat('yyyy-MM-dd HH:mm'),\n    platform,\n    sender_id: senderId,\n    recipient_id: recipientId,\n    can_send: Boolean(senderId && senderId !== 'TEST-1'),\n    message: text.slice(0, 1986)\n  }\n}];"
+      },
+      "id": "7229ad96-ea94-4a4b-8d26-454091bd6e4d",
+      "name": "Prepare Status Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-order-found",
+              "leftValue": "={{ $json.order_found }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fc0164ce-1b36-4655-90d6-26e55f6d7606",
+      "name": "Order Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1008,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1KPMG6elLzwwBXXYE4anI-i51IJMz896VRAVyzbwnZzk",
+          "mode": "list",
+          "cachedResultName": "Fenjan Café · Orders by DM",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1KPMG6elLzwwBXXYE4anI-i51IJMz896VRAVyzbwnZzk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 670333777,
+          "mode": "list",
+          "cachedResultName": "Orders",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/16l-X9RGF_xLOYCWgmP6D5q2sSHPJTckmhiDIkBIpvOk/edit#gid=670333777"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "order_id": "={{ $('Prepare Status Update').first().json.order_id }}",
+            "status": "={{ $('Prepare Status Update').first().json.status }}",
+            "updated_at": "={{ $('Prepare Status Update').first().json.updated_at }}"
+          },
+          "matchingColumns": [
+            "order_id"
+          ],
+          "schema": [
+            {
+              "id": "order_id",
+              "displayName": "order_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "platform",
+              "displayName": "platform",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "customer_id",
+              "displayName": "customer_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "items",
+              "displayName": "items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subtotal_egp",
+              "displayName": "subtotal_egp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "delivery_egp",
+              "displayName": "delivery_egp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "total_egp",
+              "displayName": "total_egp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fulfilment",
+              "displayName": "fulfilment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "address",
+              "displayName": "address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sender_id",
+              "displayName": "sender_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "can_send",
+              "displayName": "can_send",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "6b97ec7a-ba86-4d95-87c6-006abaea5976",
+      "name": "Update Order Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1264,
+        416
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pYsU4OaieiWxdjhG",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-can-send",
+              "leftValue": "={{ $('Prepare Status Update').first().json.can_send }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2f58de14-a73f-4ed1-83ce-34a5e82240ba",
+      "name": "Has Customer ID?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1504,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "httpRequestMethod": "POST",
+        "graphApiVersion": "v21.0",
+        "node": "={{ $('Prepare Status Update').first().json.recipient_id }}",
+        "edge": "messages",
+        "options": {
+          "queryParametersJson": "={{ JSON.stringify({ messaging_type: 'UPDATE', recipient: JSON.stringify({ id: $('Prepare Status Update').first().json.sender_id }), message: JSON.stringify({ text: $('Prepare Status Update').first().json.message }) }) }}"
+        }
+      },
+      "id": "06ae9c52-6aa8-4025-b806-0d97cb8277c8",
+      "name": "Message Customer",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [
+        1744,
+        400
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "facebookGraphApi": {
+          "id": "P3rOtUE0Qi92Qo7q",
+          "name": "Facebook Graph account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "id": "1fa2f27d-6ba4-48ec-92d8-936b117a3954",
+      "name": "Daily Specials Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        288,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1KPMG6elLzwwBXXYE4anI-i51IJMz896VRAVyzbwnZzk",
+          "mode": "list",
+          "cachedResultName": "Fenjan Café · Orders by DM",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1KPMG6elLzwwBXXYE4anI-i51IJMz896VRAVyzbwnZzk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1483960299,
+          "mode": "list",
+          "cachedResultName": "Specials",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1KPMG6elLzwwBXXYE4anI-i51IJMz896VRAVyzbwnZzk/edit#gid=1483960299"
+        },
+        "options": {}
+      },
+      "id": "13611c64-dc7e-4fbe-a4b8-e4e569b5dc7b",
+      "name": "Read Specials",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        528,
+        736
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pYsU4OaieiWxdjhG",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r && Object.keys(r).length > 0);\nconst cairoNow = $now.setZone('Africa/Cairo');\nconst today = cairoNow.toFormat('yyyy-MM-dd');\nconst todayName = cairoNow.toFormat('EEEE').toLowerCase();\n\nconst match = rows.find(r => {\n  const active = String(r.active ?? r.enabled ?? 'yes').trim().toLowerCase();\n  if (active === 'no' || active === 'false' || active === '0') return false;\n  const dateVal = String(r.date || '').trim();\n  const dayVal = String(r.day || '').trim().toLowerCase();\n  if (dateVal && dateVal === today) return true;\n  if (dayVal && (dayVal === todayName || dayVal === 'daily' || dayVal === 'all')) return true;\n  return !dateVal && !dayVal;\n});\n\nif (!match) {\n  return [{ json: { has_special: false, post_message: '' } }];\n}\n\nconst text = String(\n  match.post_text || match.message || match.caption ||\n  `عرض اليوم في فنجان ☕✨\\n${match.title || match.name || ''}\\n${match.description || ''}${match.price ? `\\nالسعر: ${match.price} ج.م` : ''}`\n).trim();\n\nreturn [{ json: { has_special: Boolean(text), post_message: text } }];"
+      },
+      "id": "9b180251-5e8d-4eb6-a4db-dca86a3aaf64",
+      "name": "Pick Today's Special",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-has-special",
+              "leftValue": "={{ $json.has_special }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7d0d4ec7-9ef7-40c6-8846-60c1249c3236",
+      "name": "Has Special?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1008,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "httpRequestMethod": "POST",
+        "graphApiVersion": "v21.0",
+        "node": "247963295069792",
+        "edge": "feed",
+        "options": {
+          "queryParametersJson": "={{ JSON.stringify({ message: $json.post_message }) }}"
+        }
+      },
+      "id": "d581df95-76b1-4f32-b652-5d8d880a17ce",
+      "name": "Post to Facebook Page",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [
+        1264,
+        720
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "facebookGraphApi": {
+          "id": "P3rOtUE0Qi92Qo7q",
+          "name": "Facebook Graph account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Kitchen Status Form": {
+      "main": [
+        [
+          {
+            "node": "Find Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Order": {
+      "main": [
+        [
+          {
+            "node": "Prepare Status Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Status Update": {
+      "main": [
+        [
+          {
+            "node": "Order Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Exists?": {
+      "main": [
+        [
+          {
+            "node": "Update Order Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Order Status": {
+      "main": [
+        [
+          {
+            "node": "Has Customer ID?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Customer ID?": {
+      "main": [
+        [
+          {
+            "node": "Message Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Specials Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Specials",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Specials": {
+      "main": [
+        [
+          {
+            "node": "Pick Today's Special",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Today's Special": {
+      "main": [
+        [
+          {
+            "node": "Has Special?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Special?": {
+      "main": [
+        [
+          {
+            "node": "Post to Facebook Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Africa/Cairo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "f578de7e-6289-43b2-b700-6c1176c7fe07",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "60cc8007be45046e43f1c581e26d315f4f6c01a209b4535c2581e0f902db5668"
+  },
+  "nodeGroups": [],
+  "id": "WhfFsUYAcLglvh8Q",
+  "tags": []
+}
